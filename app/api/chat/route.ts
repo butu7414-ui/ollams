@@ -45,7 +45,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "The deployed app requires an HTTPS Ollama endpoint. Update OLLAMA_BASE_URL in Netlify." }, { status: 503 });
   }
 
-  const model = process.env.OLLAMA_MODEL?.trim() || "llama3.2";
+  const model = process.env.OLLAMA_MODEL?.trim() || "qwen3.5:4b";
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (process.env.OLLAMA_API_KEY) headers.Authorization = `Bearer ${process.env.OLLAMA_API_KEY}`;
 
