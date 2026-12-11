@@ -1,13 +1,29 @@
 # Ollama Chat
-A clean chat app for your Ollama models, built with Next.js and ready for Vercel.
+
+A clean Ollama chat interface built with Next.js 15 and React 19.
 
 ## Run locally
+
 1. Install [Ollama](https://ollama.com/download) and start it.
-2. In a terminal run `ollama pull llama3.2`.
+2. Pull a model, for example: `ollama pull llama3.2`.
 3. Copy `.env.example` to `.env.local`.
-4. Run `npm install` then `npm run dev` and visit http://localhost:3000.
+4. Run `npm install`, then `npm run dev`.
+5. Visit http://localhost:3000.
 
-## Deploy on Vercel
-Import this repository into Vercel. Set `OLLAMA_BASE_URL` to a reachable Ollama server URL and `OLLAMA_MODEL` to a model you have pulled, then deploy.
+For local development, the chat route falls back to `http://localhost:11434` when `OLLAMA_BASE_URL` is not set.
 
-A local `localhost` Ollama server is not reachable by Vercel after deployment. The model endpoint must be hosted somewhere Vercel can access. Protect a public endpoint with authentication and configure appropriate network access before using it.
+## Deploy on Netlify
+
+1. Import this repository into Netlify and use the `main` branch.
+2. Netlify detects Next.js and uses its Next.js runtime. The build command is `npm run build`.
+3. In **Project configuration → Environment variables**, add:
+
+   - `OLLAMA_BASE_URL`: the public HTTPS base URL of your Ollama server, without the trailing `/api` path.
+   - `OLLAMA_MODEL`: the exact model name installed on that server (for example `llama3.2`).
+   - `OLLAMA_API_KEY`: optional bearer token, only if your Ollama gateway requires one.
+
+4. Trigger a new deploy after changing environment variables.
+
+**Important:** Ollama running on your laptop at `localhost:11434` is not reachable from a cloud-hosted Netlify function. You must run Ollama on a server or securely expose it through an HTTPS endpoint that Netlify can reach. Protect that endpoint; do not expose an unauthenticated Ollama API to the public internet.
+
+The chat route sends prompts from the browser to this app's server endpoint, which then forwards them to the configured Ollama server. Do not enter private or sensitive information unless you trust the server you configured.
