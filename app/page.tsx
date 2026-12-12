@@ -100,6 +100,7 @@ export default function Home() {
             <div className="eyebrow">YOUR AI, YOUR MODEL</div>
             <h1>A little more<br /><em>you.</em></h1>
             <p>Choose an installed model and start a conversation. Your model runs on your Ollama server.</p>
+            {error && <div className="error">{error}<br /><small>Open Setup to check your Cloudflare and Ollama connection settings.</small></div>}
             <div className="suggestions">{["Explain a tricky idea simply", "Help me write something", "Give me ideas for a project"].map((item, index) =>
               <button key={item} onClick={() => send(item)}><span>{["01", "02", "03"][index]}</span>{item}<b>↗</b></button>
             )}</div>
