@@ -40,7 +40,7 @@ This repository is configured for the OpenNext Cloudflare adapter.
 
 1. Create a free [Cloudflare account](https://dash.cloudflare.com/sign-up).
 2. Connect GitHub repository `butu7414-ui/ollams` in **Workers & Pages → Create application → Workers → Import a repository**.
-3. Use the repository's `main` branch. Build command: `npm run deploy`. If the dashboard separates build and deploy commands, use `npm run build` only when the adapter's deploy command is run as documented; the simplest path is to use the included `npm run deploy` script.
+3. Use the repository's `main` branch. Configure the Workers Build commands as **Build command** `npx opennextjs-cloudflare build` and **Deploy command** `npx wrangler deploy`. The adapter build runs the Next.js build and prepares the Worker bundle before Wrangler deploys it.
 4. Set these Worker variables/secrets in the Cloudflare dashboard:
    - `OLLAMA_BASE_URL` — public HTTPS base URL of your Ollama gateway, without the trailing `/api`.
    - `OLLAMA_MODEL` — exact installed model name; defaults to `schien/qwen3.5-lite`.
