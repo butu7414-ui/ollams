@@ -2,8 +2,29 @@ import { NextResponse } from "next/server";
 
 type ChatMessage = { role: "user" | "assistant"; content: string };
 
+function getOllamaBaseUrl() {
+  const configuredUrl = process.env.OLLAMA_BASE_URL;
+  const baseUrl = configuredUrl || (process.env.NODE_ENV === "production" ? "" : "http://localhost:11434");
+  if (!baseUrl) throw new Error("OLLAMA_NOT_CONFIGURED");
+
+  let endpoint: URL;
+  try {
+    endpoint = new URL(baseUrl);
+  } catch {
+    throw new Error("OLLAMA_INVALID_URL");
+  }
+
+  if (!["http:", "https:"].includes(endpoint.protocol) || endpoint.username || endpoint.password) {
+    throw new Error("OLLAMA_INVALID_URL");
+  }
+  if (process.env.NODE_ENV === "production" && endpoint.protocol !== "https:") {
+    throw new Error("OLLAMA_HTTPS_REQUIRED");
+  }
+  return endpoint.toString().replace(/\/$/, "");
+}
+
 export async function POST(req: Request) {
-  let body: { messages?: unknown };
+  let body: { messages?: unknown; model?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -26,33 +47,31 @@ export async function POST(req: Request) {
     messages.push({ role: candidate.role, content: candidate.content });
   }
 
-  const configuredUrl = process.env.OLLAMA_BASE_URL;
-  const baseUrl = configuredUrl || (process.env.NODE_ENV === "production" ? "" : "http://localhost:11434");
-  if (!baseUrl) {
-    return NextResponse.json({ error: "Ollama is not configured yet. Add OLLAMA_BASE_URL and OLLAMA_MODEL in your Netlify environment variables, then redeploy." }, { status: 503 });
+  if (body.model !== undefined && (typeof body.model !== "string" || !body.model.trim() || body.model.length > 200)) {
+    return NextResponse.json({ error: "The selected model name is invalid." }, { status: 400 });
   }
 
-  let endpoint: URL;
+  let baseUrl: string;
   try {
-    endpoint = new URL(baseUrl);
-  } catch {
-    return NextResponse.json({ error: "OLLAMA_BASE_URL must be a valid server URL, such as https://ollama.example.com." }, { status: 503 });
-  }
-  if (!["http:", "https:"].includes(endpoint.protocol) || endpoint.username || endpoint.password) {
-    return NextResponse.json({ error: "OLLAMA_BASE_URL must use HTTP or HTTPS and must not contain embedded credentials." }, { status: 503 });
-  }
-  if (process.env.NODE_ENV === "production" && endpoint.protocol !== "https:") {
-    return NextResponse.json({ error: "The deployed app requires an HTTPS Ollama endpoint. Update OLLAMA_BASE_URL in Netlify." }, { status: 503 });
+    baseUrl = getOllamaBaseUrl();
+  } catch (error) {
+    const code = error instanceof Error ? error.message : "";
+    const message = code === "OLLAMA_NOT_CONFIGURED"
+      ? "Ollama is not configured. Add OLLAMA_BASE_URL and OLLAMA_MODEL to your Cloudflare Worker variables, then redeploy."
+      : code === "OLLAMA_HTTPS_REQUIRED"
+        ? "The deployed app requires an HTTPS Ollama endpoint. Update OLLAMA_BASE_URL in Cloudflare."
+        : "OLLAMA_BASE_URL must be a valid HTTP or HTTPS URL without embedded credentials.";
+    return NextResponse.json({ error: message }, { status: 503 });
   }
 
-  const model = process.env.OLLAMA_MODEL?.trim() || "qwen3.5:4b";
+  const model = typeof body.model === "string" ? body.model.trim() : process.env.OLLAMA_MODEL?.trim() || "schien/qwen3.5-lite";
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (process.env.OLLAMA_API_KEY) headers.Authorization = `Bearer ${process.env.OLLAMA_API_KEY}`;
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 25000);
   try {
-    const response = await fetch(`${endpoint.toString().replace(/\/$/, "")}/api/chat`, {
+    const response = await fetch(`${baseUrl}/api/chat`, {
       method: "POST",
       headers,
       body: JSON.stringify({ model, messages, stream: false }),
@@ -62,7 +81,7 @@ export async function POST(req: Request) {
 
     if (!response.ok) {
       return NextResponse.json({ error: response.status === 404
-        ? `The model endpoint or model "${model}" was not found. Check OLLAMA_BASE_URL and OLLAMA_MODEL.`
+        ? `The model endpoint or model "${model}" was not found. Check OLLAMA_BASE_URL and confirm the model is installed.`
         : `The Ollama server returned HTTP ${response.status}. Check its availability, model name, and access settings.` }, { status: 502 });
     }
 
@@ -75,8 +94,8 @@ export async function POST(req: Request) {
   } catch (error) {
     const timedOut = error instanceof Error && error.name === "AbortError";
     return NextResponse.json({ error: timedOut
-      ? "The model took too long to respond. Check the Ollama server and Netlify function timeout limits."
-      : "Could not reach the Ollama server. Check that OLLAMA_BASE_URL is publicly reachable from Netlify." }, { status: 502 });
+      ? "The model took too long to respond. Check the Ollama server and try again."
+      : "Could not reach the Ollama server. Check that OLLAMA_BASE_URL is publicly reachable over HTTPS." }, { status: 502 });
   } finally {
     clearTimeout(timeout);
   }
