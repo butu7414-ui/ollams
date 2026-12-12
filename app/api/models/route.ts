@@ -24,7 +24,8 @@ export async function GET() {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 8000);
   try {
-    const response = await fetch(`${endpoint.toString().replace(/\\/$/, "")}/api/tags`, { headers, signal: controller.signal, cache: "no-store" });
+    const baseUrl = endpoint.toString().endsWith("/") ? endpoint.toString().slice(0, -1) : endpoint.toString();
+    const response = await fetch(`${baseUrl}/api/tags`, { headers, signal: controller.signal, cache: "no-store" });
     if (!response.ok) return NextResponse.json({ error: `Ollama returned HTTP ${response.status} while listing models.` }, { status: 502 });
     const data = await response.json();
     const models = Array.isArray(data?.models) ? data.models.map((item: { name?: unknown }) => item?.name).filter((name: unknown): name is string => typeof name === "string") : [];
